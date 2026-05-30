@@ -1,0 +1,24 @@
+# 依存
+node_modules/
+
+# ビルド成果物
+dist/
+
+# 環境変数（APIキーを含む）※絶対にコミットしない
+.env
+
+# SQLite DBファイル
+*.db
+*.db-journal
+
+# 音声キャッシュ（mp3）。どの階層のcacheフォルダも除外
+**/cache/
+*.mp3
+
+# TypeScript インクリメンタルビルド情報
+*.tsbuildinfo
+
+# ログ・OS
+*.log
+.DS_Store
+Thumbs.db
