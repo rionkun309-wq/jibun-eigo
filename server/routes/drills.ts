@@ -6,6 +6,7 @@ import {
   buildWordPrompt,
   buildAssessPrompt,
   buildParaphrasePrompt,
+  buildExpressPrompt,
 } from "../prompts/drills.js";
 
 export const drillsRouter = Router();
@@ -35,6 +36,10 @@ drillsRouter.post("/", async (req, res) => {
     case "paraphrase":
       if (!text) return res.status(400).json({ error: "text は必須です" });
       prompt = buildParaphrasePrompt(level ?? "B2", text);
+      break;
+    case "express":
+      if (!text) return res.status(400).json({ error: "text は必須です" });
+      prompt = buildExpressPrompt(level ?? "A1", text);
       break;
     default:
       return res.status(400).json({ error: `未知の kind: ${kind}` });

@@ -21,10 +21,14 @@ export interface ReviewStats {
   notesSample: string[];
 }
 
+// ローカル日付（YYYY-MM-DD）。ログの date もフロントでローカル日付で記録している。
+// クラウドで動かす場合は環境変数 TZ=Asia/Tokyo を設定すること。
 function isoOffset(days: number): string {
   const d = new Date();
-  d.setUTCDate(d.getUTCDate() - days);
-  return d.toISOString().slice(0, 10);
+  d.setDate(d.getDate() - days);
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${m}-${day}`;
 }
 
 export function computeReviewStats(range: ReviewRange): ReviewStats {

@@ -6,6 +6,18 @@ import { AudioButton } from "../components/AudioButton";
 import { WpmTimer } from "../components/WpmTimer";
 import { StepNav } from "../components/StepNav";
 import { RecordEvaluator } from "../components/RecordEvaluator";
+import {
+  INTERVALS,
+  INTERVAL_LABELS,
+  scheduledMap,
+  toggleReview,
+  getDueReviews,
+  completeReview,
+  todayISO,
+  type ReviewItem,
+  type MaterialRef,
+} from "../lib/reviewSchedule";
+import { useDataVersion } from "../lib/events";
 
 interface Props {
   level: string;
@@ -26,21 +38,10 @@ const STEP_TITLES = [
   "振り返り（Post-Input）",
 ];
 
-// 再読フラグはlocalStorageに材料タイトル単位で保存
-function reReadKey(title: string) {
-  return `jibun-eigo:reread:${title}`;
-}
-function loadReRead(title: string): { next: boolean; day3: boolean } {
-  try {
-    const raw = localStorage.getItem(reReadKey(title));
-    return raw ? JSON.parse(raw) : { next: false, day3: false };
-  } catch {
-    return { next: false, day3: false };
-  }
-}
-
 export function InputFlow({ level, theme, onThemeUsed }: Props) {
   const [material, setMaterial] = useState<Material | null>(null);
+  // 教材のレベル・テーマは「開いた時点」のものを保持（上の設定を後から変えてもズレない）
+  const [materialRef, setMaterialRef] = useState<MaterialRef | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [step, setStep] = useState(0);
@@ -48,36 +49,45 @@ export function InputFlow({ level, theme, onThemeUsed }: Props) {
   // ステップ内の入力
   const [prediction, setPrediction] = useState("");
   const [wpm, setWpm] = useState<number | null>(null);
-  const [reRead, setReRead] = useState({ next: false, day3: false });
+  const [scheduled, setScheduled] = useState({ next: false, day3: false, week: false });
   const [reflect, setReflect] = useState({ notice: "", good: "", improve: "", retry: "" });
   const [saveMsg, setSaveMsg] = useState<string | null>(null);
   const [cacheList, setCacheList] = useState<CachedMaterialMeta[]>([]);
+  const [dueReviews, setDueReviews] = useState<ReviewItem[]>([]);
+  const dataVersion = useDataVersion();
 
-  // 復習用に過去の教材一覧を読む（生成前画面で使う）
+  // 復習用に過去の教材一覧・今日の復習予定を読む（生成前画面で使う）
   useEffect(() => {
     if (!material) {
       fetchCachedList().then(setCacheList).catch(() => {});
+      setDueReviews(getDueReviews());
     }
-  }, [material]);
+  }, [material, dataVersion]);
 
   // 共通: 教材をセットしてステップ1から開始
-  function startWith(m: Material) {
+  function startWith(m: Material, ref: Omit<MaterialRef, "title" | "id">) {
+    const r: MaterialRef = { id: m.id, title: m.title, ...ref };
     setMaterial(m);
+    setMaterialRef(r);
     setStep(0);
     setPrediction("");
     setWpm(null);
     setReflect({ notice: "", good: "", improve: "", retry: "" });
     setSaveMsg(null);
-    setReRead(loadReRead(m.title));
+    setScheduled(scheduledMap(r));
   }
 
-  async function startReview(id: number) {
+  // 過去の教材を開く。成功したら true。
+  async function startReview(meta: CachedMaterialMeta): Promise<boolean> {
     setError(null);
     setLoading(true);
     try {
-      startWith(await fetchCachedById(id));
+      const m = await fetchCachedById(meta.id);
+      startWith({ ...m, id: meta.id }, { level: meta.level, theme: meta.theme });
+      return true;
     } catch (e) {
       setError(e instanceof Error ? e.message : "読み込みに失敗しました");
+      return false;
     } finally {
       setLoading(false);
     }
@@ -89,7 +99,7 @@ export function InputFlow({ level, theme, onThemeUsed }: Props) {
     setMaterial(null);
     try {
       const m = await fetchMaterial(level, theme, forceNew);
-      startWith(m);
+      startWith(m, { level, theme });
       onThemeUsed(theme); // 履歴更新は親に任せる
     } catch (e) {
       setError(e instanceof Error ? e.message : "生成に失敗しました");
@@ -98,19 +108,43 @@ export function InputFlow({ level, theme, onThemeUsed }: Props) {
     }
   }
 
-  function toggleReRead(which: "next" | "day3") {
-    if (!material) return;
-    const updated = { ...reRead, [which]: !reRead[which] };
-    setReRead(updated);
-    try {
-      localStorage.setItem(reReadKey(material.title), JSON.stringify(updated));
-    } catch {
-      // 無視
+  // 復習予定のチェック切替（翌日/3日後/1週間後）
+  function handleToggleReview(interval: (typeof INTERVALS)[number]) {
+    if (!materialRef) return;
+    toggleReview(materialRef, interval);
+    setScheduled(scheduledMap(materialRef));
+  }
+
+  // 「今日の復習」から教材を開いて開始。IDがあればIDで、旧データはタイトルで照合。
+  async function startDueReview(item: ReviewItem) {
+    let list = cacheList;
+    if (list.length === 0) {
+      try {
+        list = await fetchCachedList();
+        setCacheList(list);
+      } catch {
+        // 下でエラー表示
+      }
     }
+    const hit =
+      item.materialId != null
+        ? list.find((c) => c.id === item.materialId)
+        : list.find((c) => c.title === item.title && c.level === item.level);
+    if (!hit) {
+      setError("この教材のキャッシュが見つかりませんでした（「スキップ」で予定から外せます）");
+      return;
+    }
+    // 教材を開けたときだけ予定から外す（失敗時は残す）
+    if (await startReview(hit)) completeReview(item);
+  }
+
+  function dismissDue(item: ReviewItem) {
+    completeReview(item);
+    setDueReviews(getDueReviews());
   }
 
   async function finish() {
-    if (!material) return;
+    if (!material || !materialRef) return;
     setSaveMsg(null);
     const note = [
       reflect.notice && `気づき:${reflect.notice}`,
@@ -122,9 +156,9 @@ export function InputFlow({ level, theme, onThemeUsed }: Props) {
       .join(" / ");
     try {
       await saveLog({
-        date: new Date().toISOString().slice(0, 10),
-        level,
-        theme,
+        date: todayISO(),
+        level: materialRef.level,
+        theme: materialRef.theme,
         material: material.title,
         wpm,
         note: note || "インプット完了",
@@ -137,7 +171,34 @@ export function InputFlow({ level, theme, onThemeUsed }: Props) {
 
   // ===== 生成前の画面 =====
   if (!material) {
+    const today = todayISO();
     return (
+      <>
+      {dueReviews.length > 0 && (
+        <section className="card due-card">
+          <h2>📅 今日の復習（{dueReviews.length}）</h2>
+          <p className="muted small">予定日が来た教材です。間隔をあけた復習で記憶を定着させましょう。</p>
+          <ul className="cache-items">
+            {dueReviews.map((r) => (
+              <li key={`${r.materialId ?? r.title}-${r.interval}`}>
+                <div className="due-item">
+                  <span className="badge cached">{r.level}</span>
+                  <span className="cache-title">{r.title}</span>
+                  <span className="muted small">
+                    {INTERVAL_LABELS[r.interval]}の復習
+                    {r.due < today ? "（期限切れ）" : r.due === today ? "（今日）" : ""}
+                  </span>
+                  <span className="due-actions">
+                    <button onClick={() => startDueReview(r)} disabled={loading}>復習する</button>
+                    <button className="secondary" onClick={() => dismissDue(r)} disabled={loading}>スキップ</button>
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <section className="card">
         <h2>インプット学習をはじめる</h2>
         <p className="muted">
@@ -158,7 +219,7 @@ export function InputFlow({ level, theme, onThemeUsed }: Props) {
                 <li key={m.id}>
                   <button
                     className="cache-item"
-                    onClick={() => startReview(m.id)}
+                    onClick={() => startReview(m)}
                     disabled={loading}
                   >
                     <span className="badge cached">{m.level}</span>
@@ -171,6 +232,7 @@ export function InputFlow({ level, theme, onThemeUsed }: Props) {
           </div>
         )}
       </section>
+      </>
     );
   }
 
@@ -289,15 +351,20 @@ export function InputFlow({ level, theme, onThemeUsed }: Props) {
         {step === 6 && (
           <div>
             <h3>再読・再聴の予約</h3>
-            <p className="muted">記憶の定着には間隔をあけた復習が有効。チェックして自分に約束。</p>
-            <label className="check">
-              <input type="checkbox" checked={reRead.next} onChange={() => toggleReRead("next")} />
-              翌日にもう一度読む・聞く
-            </label>
-            <label className="check">
-              <input type="checkbox" checked={reRead.day3} onChange={() => toggleReRead("day3")} />
-              3日後にもう一度読む・聞く
-            </label>
+            <p className="muted">
+              記憶の定着には間隔をあけた復習が有効。チェックすると復習予定日が記録され、
+              その日が来たら「インプット」画面の冒頭に「📅 今日の復習」として出ます。
+            </p>
+            {INTERVALS.map((iv) => (
+              <label className="check" key={iv}>
+                <input
+                  type="checkbox"
+                  checked={scheduled[iv]}
+                  onChange={() => handleToggleReview(iv)}
+                />
+                {INTERVAL_LABELS[iv]}にもう一度読む・聞く
+              </label>
+            ))}
           </div>
         )}
 
@@ -305,8 +372,9 @@ export function InputFlow({ level, theme, onThemeUsed }: Props) {
         {step === 7 && (
           <div>
             <h3>速読（WPM計測）</h3>
-            <p className="muted">スタート→読み終えたらストップ。理解度も入力。</p>
+            <p className="muted">スタート→下の英文を読み切ったらストップ。理解度も入力。</p>
             <WpmTimer wordCount={wordCount} onResult={setWpm} />
+            <p className="script">{material.script}</p>
           </div>
         )}
 

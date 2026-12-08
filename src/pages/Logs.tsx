@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { fetchLogs, saveLog } from "../lib/api";
 import type { LogRow } from "../types";
 import { ReviewPanel } from "../components/ReviewPanel";
+import { useDataVersion } from "../lib/events";
+import { todayISO } from "../lib/date";
 
 interface Props {
   level: string;
@@ -24,15 +26,17 @@ export function Logs({ level, theme }: Props) {
     }
   }
 
+  // 他の画面で学習ログが保存されたら再読み込み（タブは常にマウントされているため）
+  const dataVersion = useDataVersion();
   useEffect(() => {
     reload();
-  }, []);
+  }, [dataVersion]);
 
   async function add() {
     setSaveMsg(null);
     try {
       await saveLog({
-        date: new Date().toISOString().slice(0, 10),
+        date: todayISO(),
         level,
         theme,
         material: null,
@@ -56,7 +60,7 @@ export function Logs({ level, theme }: Props) {
 
       <div className="controls">
         <span className="muted">
-          今日（{new Date().toISOString().slice(0, 10)}）/ {level} / {theme}
+          今日（{todayISO()}）/ {level} / {theme}
         </span>
         <input
           className="note-input"
@@ -75,6 +79,7 @@ export function Logs({ level, theme }: Props) {
       </div>
 
       {logs.length > 0 ? (
+        <div className="table-scroll">
         <table className="logs">
           <thead>
             <tr>
@@ -94,6 +99,7 @@ export function Logs({ level, theme }: Props) {
             ))}
           </tbody>
         </table>
+        </div>
       ) : (
         <p className="muted">まだ記録がありません。学習を進めると貯まっていきます。</p>
       )}

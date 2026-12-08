@@ -4,13 +4,22 @@ import { getThemeHistory, addThemeHistory } from "./lib/themeHistory";
 import { ThemeSelector } from "./components/ThemeSelector";
 import { InputFlow } from "./pages/InputFlow";
 import { OutputFlow } from "./pages/OutputFlow";
-import { Drills } from "./pages/Drills";
+import { Drills, type Tool } from "./pages/Drills";
 import { Logs } from "./pages/Logs";
+import { TodayPanel } from "./components/TodayPanel";
 
 type Tab = "input" | "output" | "drills" | "logs";
 
+const TABS: { key: Tab; icon: string; label: string }[] = [
+  { key: "input", icon: "📖", label: "インプット" },
+  { key: "output", icon: "✍️", label: "アウトプット" },
+  { key: "drills", icon: "🏋️", label: "ドリル" },
+  { key: "logs", icon: "📊", label: "ログ" },
+];
+
 export default function App() {
   const [tab, setTab] = useState<Tab>("input");
+  const [drillTool, setDrillTool] = useState<Tool>("express");
   const [level, setLevel] = useState("A0");
   const [theme, setTheme] = useState("自己紹介");
   const [history, setHistory] = useState<string[]>([]);
@@ -27,6 +36,15 @@ export default function App() {
         <h1>じぶん英語アプリ</h1>
         <p className="subtitle">SLAベースの自学英語学習</p>
       </header>
+
+      <TodayPanel
+        onGoInput={() => setTab("input")}
+        onGoOutput={() => setTab("output")}
+        onGoPhrases={() => {
+          setDrillTool("phrases");
+          setTab("drills");
+        }}
+      />
 
       {/* ===== 共通設定（レベル・テーマ）===== */}
       <section className="card">
@@ -53,31 +71,36 @@ export default function App() {
 
       {/* ===== タブ ===== */}
       <nav className="tabs">
-        <button className={tab === "input" ? "tab active" : "tab"} onClick={() => setTab("input")}>
-          📖 インプット
-        </button>
-        <button className={tab === "output" ? "tab active" : "tab"} onClick={() => setTab("output")}>
-          ✍️ アウトプット
-        </button>
-        <button className={tab === "drills" ? "tab active" : "tab"} onClick={() => setTab("drills")}>
-          🏋️ ドリル
-        </button>
-        <button className={tab === "logs" ? "tab active" : "tab"} onClick={() => setTab("logs")}>
-          📊 ログ
-        </button>
+        {TABS.map((t) => (
+          <button
+            key={t.key}
+            className={tab === t.key ? "tab active" : "tab"}
+            onClick={() => setTab(t.key)}
+          >
+            <span className="tab-icon">{t.icon}</span>
+            <span className="tab-label">{t.label}</span>
+          </button>
+        ))}
       </nav>
 
-      {/* ===== 各フロー ===== */}
-      {tab === "input" && (
+      {/* ===== 各フロー =====
+          タブ切替で破棄せず「隠すだけ」にして、入力内容を保持する。 */}
+      <div style={{ display: tab === "input" ? undefined : "none" }}>
         <InputFlow
           level={level}
           theme={theme}
           onThemeUsed={(t) => setHistory(addThemeHistory(t))}
         />
-      )}
-      {tab === "output" && <OutputFlow level={level} theme={theme} />}
-      {tab === "drills" && <Drills level={level} theme={theme} />}
-      {tab === "logs" && <Logs level={level} theme={theme} />}
+      </div>
+      <div style={{ display: tab === "output" ? undefined : "none" }}>
+        <OutputFlow level={level} theme={theme} />
+      </div>
+      <div style={{ display: tab === "drills" ? undefined : "none" }}>
+        <Drills level={level} theme={theme} tool={drillTool} onToolChange={setDrillTool} />
+      </div>
+      <div style={{ display: tab === "logs" ? undefined : "none" }}>
+        <Logs level={level} theme={theme} />
+      </div>
 
       <footer>
         <small>※ 教材生成・音声・添削はOpenAI APIを使用します（利用料が発生します）。</small>

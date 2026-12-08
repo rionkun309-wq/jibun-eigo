@@ -9,6 +9,7 @@ export interface ComprehensionQ {
 }
 
 export interface Material {
+  id?: number; // 教材キャッシュのID
   title: string;
   script: string;
   glossary: GlossaryItem[];
@@ -55,6 +56,12 @@ export interface Assessment {
   advice: string[];
 }
 export interface ParaphraseItem {
+  text: string;
+  note: string;
+}
+
+// 言いたいこと（日本語）→ 英語表現の提案
+export interface ExpressionItem {
   text: string;
   note: string;
 }

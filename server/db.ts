@@ -1,10 +1,13 @@
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import fs from "node:fs";
 
-// DBファイルはプロジェクトルートの jibun-eigo.db に置く（.gitignore済み）
+// DBファイルはプロジェクトルートの jibun-eigo.db に置く（.gitignore済み）。
+// クラウドでは DB_PATH で永続ディスク上の場所を指定する（再起動でデータが消えないように）。
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const dbPath = path.join(__dirname, "..", "jibun-eigo.db");
+const dbPath = process.env.DB_PATH || path.join(__dirname, "..", "jibun-eigo.db");
+fs.mkdirSync(path.dirname(dbPath), { recursive: true }); // 置き場所のフォルダが無ければ作る
 
 export const db = new DatabaseSync(dbPath);
 
@@ -34,16 +37,18 @@ db.exec(`
 export function findCachedMaterial(level: string, theme: string) {
   const row = db
     .prepare(
-      "SELECT payload FROM materials_cache WHERE level = ? AND theme = ? ORDER BY id DESC LIMIT 1"
+      "SELECT id, payload FROM materials_cache WHERE level = ? AND theme = ? ORDER BY id DESC LIMIT 1"
     )
-    .get(level, theme) as { payload: string } | undefined;
-  return row ? JSON.parse(row.payload) : null;
+    .get(level, theme) as { id: number; payload: string } | undefined;
+  return row ? { ...JSON.parse(row.payload), id: row.id } : null;
 }
 
-export function saveCachedMaterial(level: string, theme: string, payload: unknown) {
-  db.prepare(
-    "INSERT INTO materials_cache (level, theme, payload) VALUES (?, ?, ?)"
-  ).run(level, theme, JSON.stringify(payload));
+// 保存して新しいIDを返す
+export function saveCachedMaterial(level: string, theme: string, payload: unknown): number {
+  const info = db
+    .prepare("INSERT INTO materials_cache (level, theme, payload) VALUES (?, ?, ?)")
+    .run(level, theme, JSON.stringify(payload));
+  return Number(info.lastInsertRowid);
 }
 
 // キャッシュ一覧（復習用）。本文は含めず見出しだけ返す。
@@ -68,7 +73,7 @@ export function getCachedMaterialById(id: number) {
   const row = db
     .prepare("SELECT payload FROM materials_cache WHERE id = ?")
     .get(id) as { payload: string } | undefined;
-  return row ? JSON.parse(row.payload) : null;
+  return row ? { ...JSON.parse(row.payload), id } : null;
 }
 
 // ===== 学習ログ =====

@@ -59,9 +59,9 @@ materialRouter.post("/", async (req, res) => {
     const material = JSON.parse(content);
 
     // 3) キャッシュ保存
-    saveCachedMaterial(level, theme, material);
+    const id = saveCachedMaterial(level, theme, material);
 
-    return res.json({ ...material, cached: false });
+    return res.json({ ...material, id, cached: false });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
     console.error("[material] error:", message);

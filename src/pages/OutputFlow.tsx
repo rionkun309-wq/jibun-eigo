@@ -4,6 +4,8 @@ import { CEFR_LEVELS } from "../lib/cefr";
 import type { Correction } from "../types";
 import { AudioButton } from "../components/AudioButton";
 import { StepNav } from "../components/StepNav";
+import { SavePhraseButton } from "../components/SavePhraseButton";
+import { todayISO } from "../lib/date";
 
 interface Props {
   level: string;
@@ -74,7 +76,7 @@ export function OutputFlow({ level, theme }: Props) {
       .join(" / ");
     try {
       await saveLog({
-        date: new Date().toISOString().slice(0, 10),
+        date: todayISO(),
         level,
         theme,
         material: correction?.corrected?.slice(0, 60) ?? "アウトプット",
@@ -168,6 +170,7 @@ export function OutputFlow({ level, theme }: Props) {
                           <div className="suggest-head">
                             <span className="suggest-text">{s.text}</span>
                             <AudioButton text={s.text} label="▶" />
+                            <SavePhraseButton en={s.text} cue={s.note} source="添削" level={level} />
                           </div>
                           <div className="reason">{s.note}</div>
                         </li>

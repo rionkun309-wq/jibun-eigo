@@ -32,7 +32,7 @@
   --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.06);
   --shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.06), 0 2px 4px -2px rgba(15, 23, 42, 0.06);
   --shadow-lg: 0 12px 24px -8px rgba(15, 23, 42, 0.12);
-  --ring: 0 0 0 3px rgba(79, 70, 229, 0.18);
+  --ring: 0 0 0 3px rgba(13, 148, 136, 0.2);
 
   font-family: "Inter", "Noto Sans JP", system-ui, -apple-system, "Segoe UI",
     Meiryo, sans-serif;
@@ -769,6 +769,34 @@ summary {
   color: var(--ink);
 }
 
+/* ===== 今日の復習 ===== */
+.due-card {
+  border-color: var(--accent);
+  background: linear-gradient(180deg, var(--accent-soft), var(--surface));
+}
+
+.due-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: 10px 14px;
+}
+
+.due-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
+}
+
+.due-actions button {
+  padding: 6px 12px;
+  font-size: 0.85rem;
+}
+
 /* ===== レビュー ===== */
 .stat-row {
   display: flex;
@@ -929,9 +957,246 @@ table.logs tbody tr:hover {
   background: var(--surface-2);
 }
 
+.table-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* ===== 今日パネル ===== */
+.today-card {
+  padding: 14px 18px;
+}
+
+.today-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.today-stat {
+  text-align: center;
+  background: var(--surface-2);
+  border-radius: var(--r-md);
+  padding: 8px 4px;
+}
+
+.today-num {
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.today-todo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-top: 10px;
+}
+
+.today-msg {
+  margin: 10px 0 0;
+  color: var(--success);
+  font-weight: 600;
+}
+
+/* ===== マイフレーズ ===== */
+button.save-phrase {
+  background: transparent;
+  color: var(--muted);
+  border: 1px dashed var(--line);
+  padding: 4px 10px;
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+button.save-phrase:hover:not(:disabled) {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: none;
+}
+
+button.save-phrase:disabled {
+  opacity: 1;
+  color: var(--success);
+  border-style: solid;
+  border-color: #a7f3d0;
+  background: var(--success-soft);
+  cursor: default;
+}
+
+.flashcard {
+  background: linear-gradient(180deg, var(--accent-soft), var(--surface));
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: 16px 18px;
+}
+
+.flash-cue {
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: var(--ink);
+  margin: 6px 0 14px;
+}
+
+.flash-answer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--accent);
+  margin-bottom: 6px;
+}
+
+.done-msg {
+  font-weight: 600;
+  color: var(--success);
+}
+
+.phrase-list {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 0;
+}
+
+.phrase-list li {
+  position: relative;
+  border-bottom: 1px solid var(--line);
+  padding: 8px 56px 8px 0;
+}
+
+.phrase-en {
+  font-weight: 600;
+  color: var(--ink);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+button.link-danger {
+  position: absolute;
+  right: 0;
+  top: 8px;
+  background: transparent;
+  color: var(--muted);
+  padding: 2px 8px;
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+button.link-danger:hover:not(:disabled) {
+  color: var(--danger);
+  background: transparent;
+  box-shadow: none;
+}
+
 /* ===== フッター ===== */
 footer {
   margin-top: 28px;
   color: var(--muted);
   text-align: center;
+}
+
+/* ===================================================================
+   スマホ（幅 640px 以下）
+   =================================================================== */
+@media (max-width: 640px) {
+  .container {
+    padding: 14px 10px 96px; /* 下部タブバーの分あける */
+  }
+
+  header {
+    margin-bottom: 12px;
+  }
+
+  header h1 {
+    font-size: 1.45rem;
+  }
+
+  .subtitle {
+    display: none;
+  }
+
+  .card {
+    padding: 14px 14px;
+    border-radius: var(--r-md);
+    margin-bottom: 12px;
+  }
+
+  /* iOSで入力時に勝手にズームしないよう16px以上に */
+  select,
+  input,
+  textarea {
+    font-size: 16px;
+  }
+
+  /* タブは画面下に固定（親指で押しやすい） */
+  .tabs {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    z-index: 50;
+    margin: 0;
+    box-shadow: var(--shadow-lg);
+  }
+
+  .tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    padding: 6px 2px;
+    font-size: 0.72rem;
+    line-height: 1.2;
+  }
+
+  .tab-icon {
+    font-size: 1.15rem;
+  }
+
+  .today-stats {
+    gap: 6px;
+  }
+
+  .today-num {
+    font-size: 1.1rem;
+  }
+
+  .note-input {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .script {
+    font-size: 1rem;
+    padding: 12px;
+  }
+
+  .due-actions {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .due-actions button {
+    flex: 1;
+  }
+
+  .theme-bar-label {
+    width: 80px;
+  }
+
+  /* ステップの丸ボタンは押しやすく */
+  .dot {
+    width: 34px;
+    height: 34px;
+  }
+
+  .countdown-time {
+    font-size: 2.6rem;
+  }
 }

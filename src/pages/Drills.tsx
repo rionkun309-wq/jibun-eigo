@@ -5,22 +5,30 @@ import {
   fetchWordAspects,
   assessLevel,
   fetchParaphrases,
+  fetchExpressions,
 } from "../lib/api";
 import type {
   ChunkItem,
   WordAspects,
   Assessment,
   ParaphraseItem,
+  ExpressionItem,
 } from "../types";
 import { AudioButton } from "../components/AudioButton";
 import { CountdownTimer } from "../components/CountdownTimer";
+import { SavePhraseButton } from "../components/SavePhraseButton";
+import { PhraseReview } from "../components/PhraseReview";
 
 interface Props {
   level: string;
   theme: string;
+  tool: Tool;
+  onToolChange: (t: Tool) => void;
 }
 
-type Tool =
+export type Tool =
+  | "express"
+  | "phrases"
   | "wpm"
   | "countdown"
   | "dictation"
@@ -30,6 +38,8 @@ type Tool =
   | "word";
 
 const TOOLS: { key: Tool; label: string }[] = [
+  { key: "express", label: "言いたいことを英語で" },
+  { key: "phrases", label: "📌 マイフレーズ" },
   { key: "wpm", label: "WPM計算機" },
   { key: "countdown", label: "4-3-2" },
   { key: "dictation", label: "ディクテーション" },
@@ -48,9 +58,7 @@ function norm(s: string): string[] {
     .filter(Boolean);
 }
 
-export function Drills({ level, theme }: Props) {
-  const [tool, setTool] = useState<Tool>("wpm");
-
+export function Drills({ level, theme, tool, onToolChange: setTool }: Props) {
   return (
     <>
       <section className="card">
@@ -68,6 +76,8 @@ export function Drills({ level, theme }: Props) {
         </div>
       </section>
 
+      {tool === "express" && <ExpressInJapanese level={level} />}
+      {tool === "phrases" && <PhraseReview />}
       {tool === "wpm" && <WpmCalculator />}
       {tool === "countdown" && <FourThreeTwo theme={theme} />}
       {tool === "dictation" && <Dictation level={level} theme={theme} />}
@@ -219,7 +229,10 @@ function Chunks({ level, theme }: { level: string; theme: string }) {
         <ul className="chunk-list">
           {items.map((c, i) => (
             <li key={i}>
-              <div className="chunk-en">{c.en} <AudioButton text={c.en} label="▶" /></div>
+              <div className="chunk-en">
+                {c.en} <AudioButton text={c.en} label="▶" />
+                <SavePhraseButton en={c.en} cue={c.ja} source="チャンク" level={level} />
+              </div>
               <div className="muted small">{c.ja}</div>
             </li>
           ))}
@@ -267,16 +280,72 @@ function AssessLevel() {
   );
 }
 
-// ===== 6. パラフレーズ =====
-function Paraphrase({ level }: { level: string }) {
+// ===== 言いたいことを英語で（和文→レベル相応の英語表現）=====
+function ExpressInJapanese({ level }: { level: string }) {
   const [text, setText] = useState("");
-  const [items, setItems] = useState<ParaphraseItem[]>([]);
+  const [asked, setAsked] = useState(""); // 提案を出したときの日本語（保存時の出題に使う）
+  const [items, setItems] = useState<ExpressionItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   async function run() {
     if (!text.trim()) return;
     setError(null); setLoading(true); setItems([]);
-    try { setItems((await fetchParaphrases(level, text)).items ?? []); }
+    try { setItems((await fetchExpressions(level, text)).items ?? []); setAsked(text.trim()); }
+    catch (e) { setError(e instanceof Error ? e.message : "取得に失敗しました"); }
+    finally { setLoading(false); }
+  }
+  return (
+    <section className="card">
+      <h3>言いたいことを英語で（レベル {level}）</h3>
+      <p className="muted">
+        言いたい内容を<strong>日本語</strong>で書くと、今のレベルで自然に言える英語表現を3つ提案します。
+      </p>
+      <textarea
+        rows={3}
+        placeholder="例: 週末は家でゆっくり過ごしたいな"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
+      <div className="material-toolbar">
+        <button onClick={run} disabled={loading || !text.trim()}>
+          {loading ? "考え中…" : "英語表現を提案"}
+        </button>
+      </div>
+      {error && <p className="error">⚠ {error}</p>}
+      {items.length > 0 && (
+        <p className="muted small">
+          気に入った表現は <strong>📌 保存</strong> → 「マイフレーズ」で、日本語を見て言えるか練習できます。
+        </p>
+      )}
+      {items.length > 0 && (
+        <ul className="suggest-list">
+          {items.map((it, i) => (
+            <li key={i}>
+              <div className="suggest-head">
+                <span className="suggest-text">{it.text}</span>
+                <AudioButton text={it.text} label="▶" />
+                <SavePhraseButton en={it.text} cue={`${asked}（${it.note}）`} source="言いたいこと" level={level} />
+              </div>
+              <div className="reason">{it.note}</div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+// ===== 6. パラフレーズ =====
+function Paraphrase({ level }: { level: string }) {
+  const [text, setText] = useState("");
+  const [items, setItems] = useState<ParaphraseItem[]>([]);
+  const [asked, setAsked] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function run() {
+    if (!text.trim()) return;
+    setError(null); setLoading(true); setItems([]);
+    try { setItems((await fetchParaphrases(level, text)).items ?? []); setAsked(text.trim()); }
     catch (e) { setError(e instanceof Error ? e.message : "取得に失敗しました"); }
     finally { setLoading(false); }
   }
@@ -295,6 +364,7 @@ function Paraphrase({ level }: { level: string }) {
               <div className="suggest-head">
                 <span className="suggest-text">{p.text}</span>
                 <AudioButton text={p.text} label="▶" />
+                <SavePhraseButton en={p.text} cue={`「${asked}」を言い換えると？（${p.note}）`} source="パラフレーズ" level={level} />
               </div>
               <div className="reason">{p.note}</div>
             </li>

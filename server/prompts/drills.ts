@@ -62,6 +62,26 @@ export function buildAssessPrompt(text: string) {
   return { system, user: `次の英文のレベルを判定してください:\n"""\n${text}\n"""` };
 }
 
+// 言いたいこと（日本語）→ レベル相応の自然な英語表現を提案
+export function buildExpressPrompt(level: string, text: string) {
+  const spec = getLevelSpec(level);
+  const system = `あなたは翻訳と英語表現の専門家で、日本語ネイティブのCEFR ${level} 学習者を手伝います。
+
+# タスク（厳守）
+ユーザーが書いた日本語の「言いたいこと」を、**意味を変えずに**英語にします。
+- 必ず入力された日本語と同じ意味にすること。意味の違う新しい例文を作ってはいけない。
+- 同じ意味を保ったまま、表現・フォーマルさ・ニュアンスの異なる言い方を3つ出す。
+- 文法・語彙は CEFR ${level}（${spec.grammar} / ${spec.vocab}）を大きく超えない、学習者が実際に口に出して使える自然な英語にする。
+- note（解説）は日本語で、ニュアンスや使う場面を簡潔に。
+
+# 出力
+必ず次のJSONだけ返す（前後に説明を付けない）:
+{ "items": [ { "text": "英語の表現", "note": "ニュアンス・使う場面（日本語）" } ] }
+itemsはちょうど3個。`;
+  const user = `次の日本語を、意味を変えずに英語にしてください:\n「${text}」`;
+  return { system, user };
+}
+
 // パラフレーズ: 別表現を3つ（SPEC §4.3, B2向けだが全レベル対応）
 export function buildParaphrasePrompt(level: string, text: string) {
   const spec = getLevelSpec(level);

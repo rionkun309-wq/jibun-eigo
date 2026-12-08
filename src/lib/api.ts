@@ -6,15 +6,21 @@ import type {
   WordAspects,
   Assessment,
   ParaphraseItem,
+  ExpressionItem,
   CachedMaterialMeta,
   ReviewRange,
   ReviewStats,
   ReviewInsights,
   TranscribeResult,
 } from "../types";
+import { notifyDataChanged } from "./events";
 
-// 接続先（環境で切替）。未設定ならlocalhost。
-const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:3001";
+// 接続先（環境で切替）。
+// - 開発時: 別ポートのサーバー（VITE_API_BASE、未設定なら http://localhost:3001）
+// - 本番ビルド: 同じサーバーがフロントも配信するので常に同一オリジン（""）
+const API_BASE = import.meta.env.PROD
+  ? ""
+  : import.meta.env.VITE_API_BASE || "http://localhost:3001";
 
 async function asJson<T>(res: Response): Promise<T> {
   if (!res.ok) {
@@ -103,6 +109,9 @@ export function assessLevel(text: string) {
 export function fetchParaphrases(level: string, text: string) {
   return postDrill<{ items: ParaphraseItem[] }>({ kind: "paraphrase", level, text });
 }
+export function fetchExpressions(level: string, text: string) {
+  return postDrill<{ items: ExpressionItem[] }>({ kind: "express", level, text });
+}
 
 // ===== 復習: キャッシュ一覧 =====
 export async function fetchCachedList(): Promise<CachedMaterialMeta[]> {
@@ -170,5 +179,6 @@ export async function saveLog(log: NewLog): Promise<number> {
     body: JSON.stringify(log),
   });
   const data = await asJson<{ id: number }>(res);
+  notifyDataChanged(); // ログ画面・今日パネルを再読み込みさせる
   return data.id;
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { fetchReview, fetchReviewInsights } from "../lib/api";
 import type { ReviewRange, ReviewStats, ReviewInsights } from "../types";
+import { useDataVersion } from "../lib/events";
 
 // 週次・月次レビュー（SPEC §4.4）。統計は無料・即時、AI考察はボタン押下時のみ。
 export function ReviewPanel() {
@@ -10,11 +11,16 @@ export function ReviewPanel() {
   const [loadingIns, setLoadingIns] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // 期間切替時は考察をリセット。ログ追加時は統計だけ取り直す。
   useEffect(() => {
     setInsights(null);
     setError(null);
-    fetchReview(range).then(setStats).catch(() => setStats(null));
   }, [range]);
+
+  const dataVersion = useDataVersion();
+  useEffect(() => {
+    fetchReview(range).then(setStats).catch(() => setStats(null));
+  }, [range, dataVersion]);
 
   async function getInsights() {
     setError(null);
